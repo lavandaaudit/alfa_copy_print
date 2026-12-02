@@ -3761,7 +3761,7 @@
       <div class="ai-msgs" id="aiMsgs" aria-live="polite"></div>
       <div class="ai-chips" id="aiChips"></div>
       <div class="ai-input-row">
-        <input class="ai-input" id="aiInput" placeholder="Номер виробу (№001) або питання..." aria-label="Питання помічнику">
+        <input class="ai-input" id="aiInput" placeholder="№001 або запит: «листівка 150х150 мел 300 4+4 лам мат 1+1 150 шт»" aria-label="Питання помічнику">
         <button class="ai-send" onclick="aiSend()" aria-label="Надіслати">➤</button>
       </div>
     </div>
@@ -8391,8 +8391,9 @@
         'Менеджер передзвонить саме тоді, коли вам зручно — залиште заявку з номером і часом.';
     }
 
-    const AI_WELCOME = '🤖 Вітаю! Я — MANAGER001, цифровий помічник друкарні ALFAMEDIA (alfa.copy.print).\nСтворений для автоматизації процесів замовлення поліграфії — без дзвінків, без очікувань менеджера, без паперової волокити.\n\nЯ знаю всі ' + AI_TOTAL + ' виробів за номерами №001–№' + String(AI_TOTAL).padStart(3, '0') + ', їхні формати, матеріали та вартість до копійки. Веду клієнта по всіх етапах — від першого питання до оформленого замовлення.\n\nЩо я вмію:\n• 📦 знайти виріб за номером або назвою — покажу карточку з ціною та описом\n• 🧮 одразу обрати його в калькуляторі, задати тираж і порахувати вартість\n• 📊 додати в кошик або в комерційну пропозицію (КП) одним словом\n• 📐 пояснити вимоги до макету, підібрати папір, ламінацію, постдрук\n• 💡 підказати, як зекономити — від формату до тиражу\n• 🔥 показати акції дня (−5–10%) та свіжі новини ринку\n• 🧪 зібрати промо-набір: 5 питань — і готовий прорахунок під людей і бюджет\n• ✉️ відкрити форму замовлення — лист піде на пошту без переходів\n• 📚 розповісти про технології друку, словник термінів, формати паперу\n• 🎓 поділитися цікавим про історію друку\n\nОберіть тему нижче або напишіть питання — я на зв\'язку 24/7.';
+    const AI_WELCOME = '🤖 Вітаю! Я — MANAGER001, цифровий помічник друкарні ALFAMEDIA (alfa.copy.print).\nСтворений для автоматизації процесів замовлення поліграфії — без дзвінків, без очікувань менеджера, без паперової волокити.\n\nЯ знаю всі ' + AI_TOTAL + ' виробів за номерами №001–№' + String(AI_TOTAL).padStart(3, '0') + ', їхні формати, матеріали та вартість до копійки. Веду клієнта по всіх етапах — від першого питання до оформленого замовлення.\n\nЩо я вмію:\n• 📦 знайти виріб за номером або назвою — покажу карточку з ціною та описом\n• 🧮 одразу обрати його в калькуляторі, задати тираж і порахувати вартість\n• 🧮 режим «Порахуй»: напишіть запит одним рядком («листівка 150х150 мел 300 4+4 ламінація матова 1+1 150 шт») — я розберу, порахую по базі і видам повний прорахунок з розбивкою; чого немає в базі — порівняйте орієнтовні ціни на sborka.ua\n• 📊 додати в кошик або в комерційну пропозицію (КП) одним словом\n• 📐 пояснити вимоги до макету, підібрати папір, ламінацію, постдрук\n• 💡 підказати, як зекономити — від формату до тиражу\n• 🔥 показати акції дня (−5–10%) та свіжі новини ринку\n• 🧪 зібрати промо-набір: 5 питань — і готовий прорахунок під людей і бюджет\n• ✉️ відкрити форму замовлення — лист піде на пошту без переходів\n• 📚 розповісти про технології друку, словник термінів, формати паперу\n• 🎓 поділитися цікавим про історію друку\n\nОберіть тему нижче або напишіть питання — я на зв\'язку 24/7.';
     const AI_WELCOME_HINTS = [
+      { label: '🧮 Порахуй', q: 'порахуй' },
       { label: '🗂 Режими роботи', q: 'режими' },
       { label: '🔥 Акції дня', q: 'акції' },
       { label: '🛒 У кошик поточний', q: 'додай в кошик' },
@@ -8814,6 +8815,25 @@
       // TASK 27: старт квізу за запитом
       if (/(підбер|збер|зібр|склад|конструктор|квіз|підбір)[^.;\n]{0,30}(набір|набори|комплект|пакунок)|набір\s+(на\s+\d|для\s|під\s)|промо[-\s]?(набір|бокс|пак)/.test(q)) {
         return { text: '', kit: true };
+      }
+
+      // ==== v23: AI CALC MODE — прорахунки одним рядком ====
+      if (AI_CALC.active) {
+        const cr = aiCalcStep(raw);
+        if (cr) return cr;
+      }
+      if (!AI_CALC.active) {
+        // явна активація режиму: «порахуй», «прорахунок», «розрахуй» (без числа після — інакше це «задати тираж»)
+        if (/^(порахуй|порахувати|прорахунок|прорахун|розрахуй|режим прорахун|увімкни прорахун|калькулятор прорахун)[\s!,.?—-]*$/.test(q) || /прорахунк(ів|и)\s+режим|режим\s+прорахунк/.test(q)) {
+          AI_CALC.active = true; AI_CALC.params = null; AI_CALC.stage = null;
+          return aiCalcWelcome();
+        }
+        // автодетект запиту-прорахунку прямо в звичайному чаті
+        if (aiCalcLooksLikeRequest(q)) {
+          AI_CALC.active = true; AI_CALC.params = null; AI_CALC.stage = null;
+          const cr = aiCalcStep(raw);
+          if (cr) return cr;
+        }
       }
 
       // 1. Обрати виріб за номером
@@ -9249,6 +9269,11 @@
     }
 
     function aiApplyAction(h) {
+      if (h.action === 'calc') { // v23: перенести прорахунок з чату в калькулятор
+        aiPushMsg(h.label, 'user');
+        aiCalcApplyToCalc(h.payload || {});
+        return;
+      }
       if (h.action === 'kit-cart') { // TASK 27: уесь набір у кошик
         aiPushMsg(h.label, 'user');
         const kit = AI_KIT.lastKit;
@@ -11380,6 +11405,417 @@
       // v22: відкрити модалку КП кошика — як для звичайного кошика
       openCartModal();
       showToast('🧰 Merch Box у КП — ' + boxState.items.length + ' позицій × ' + kompl + ' компл. Заповніть дані для відправки на ' + ORDER_EMAIL);
+    }
+
+    // =====================================================================
+    // v23: AI CALC MODE — ПРОРАХУНКИ ОДНИМ РЯДКОМ У MANAGER001
+    // Кнопка «Порахуй» активує режим: клієнт пише запит одним рядком
+    // («листівка 150х150 мел 300 4+4 ламінація матова 1+1 150 шт»), помічник
+    // парсить, рахує тими самими формулами, що калькулятор (calculatePriceFor,
+    // calcAnyProduct), і повертає повний прорахунок з розбивкою.
+    // Поза базою — орієнтовна вартість на sborka.ua.
+    // =====================================================================
+    const AI_CALC = { active: false, params: null, stage: null };
+
+    const AI_CALC_A_FORMATS = { '1': [594, 841], '2': [420, 594], '3': [297, 420], '4': [210, 297], '5': [148, 210], '6': [105, 148], '7': [74, 105] };
+    // 4+1/4+2/4+3 у тарифній сітці немає — рахуємо як 4+0 і позначаємо приміткою
+    const AI_CALC_COLOR_MAP = { '4+1': '4+0', '4+2': '4+0', '4+3': '4+0', '2+0': '1+0', '2+1': '1+1', '2+2': '4+4', '3+0': '4+0', '3+3': '4+4', '5+0': '4+0', '5+5': '4+4' };
+    const AI_CALC_PAPER_FAMILIES = [
+      { re: /(самоклей|raflatac|налейк)/, keys: ['selfadhesive_paper'] },
+      { re: /(оракал|оракул|вініл|винил|плівк)/, keys: ['selfadhesive_vinyl'] },
+      { re: /(офсет|offset)/, keys: ['offset_80'] },
+      { re: /(крафт|kraft)/, keys: ['kraft_200'] },
+      { re: /(дизайнер|design)/, keys: ['design_300'] },
+      { re: /(мел|мелов|крейдов|coated)/, keys: ['coated_115', 'coated_130', 'coated_150', 'coated_170', 'coated_200', 'coated_250', 'coated_300', 'coated_350'] }
+    ];
+    const AI_CALC_FIN_WORDS = { scoring: /бігов|бигов/, folding: /фальц|фалд/, corners: /скруглен|заокруглен/, hole: /отвор|свердл|дырок/, staples: /скоб|степлер|скрепк/, spring: /пружин|кбс/, plotter: /висічк|высечк|плотер|plotter/, perforation: /перфор/ };
+
+    function aiCalcMoney(n) { return Number(n || 0).toLocaleString('uk-UA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+    function aiCalcPaperName(k) { return (prices.paper[k] || {}).name || k; }
+    function aiCalcLamName(k) { return k === 'none' ? 'без ламінації' : ((prices.lamination[k] || {}).name || k); }
+
+    function aiCalcWelcome() {
+      return {
+        text: '🧮 Режим прорахунків активовано!\n\nНапишіть запит одним рядком — я розберу його на формат, папір, кольоровість, ламінацію, постдрук і тираж, порахую по базі та видам повний прорахунок до копійки.\n\nПриклади:\n• листівка 150х150 мел 300 4+4 ламінація матова 1+1 150 шт\n• візитка 90х50 4+4 soft-touch 1000 шт\n• флаєр А6 4+0 500 шт\n• 50 футболок з логотипом\n\nЧого немає в моїй базі — дам посилання, де порівняти орієнтовну вартість (sborka.ua). Скажіть «стоп» — щоб вийти з режиму.'
+      };
+    }
+
+    // Чи схоже повідомлення на запит-прорахунок (автодетект у звичайному чаті)
+    function aiCalcLooksLikeRequest(q) {
+      if (!/\d/.test(q)) return false;
+      if (/(що таке|як порахувати|режим|акці|новин|жарт|словник|порівня|обери|обрати|вибери|додай)/.test(q)) return false;
+      const hasSize = /\d{2,4}\s*[хx×*]\s*\d{2,4}/.test(q) || /(?:^|\s)(?:а|a)\s?-?[1-7](?![а-яa-z0-9])/.test(q);
+      const hasQty = /(\d[\d\s]{0,9})\s*(шт|штук|прим|екз|тис|тыс|компл)(?![а-яa-z0-9])/.test(q) || /тираж\s*\d/.test(q);
+      const hasParams = /\d\s*\+\s*\d|ламінац|ламин|мел|крейдов|крафт|самоклей|оракал|вініл|г\/м|soft/i.test(q);
+      const hasGoods = /(листів|флаєр|флаер|визит|візитк|буклет|брошур|стікер|наклей|купон|календар|меню|бірк|бирк|футбол|худі|худи|реглан|чаш|круж|рюкзак|жилет|мерч|roll\s?-?up|банер|прапор|плакат|постер|акрил|павук)/.test(q);
+      return (hasSize && (hasQty || hasParams || hasGoods)) || (hasQty && hasGoods);
+    }
+
+    // Парсер запиту: формат, тираж, кольоровість, папір, ламінація, постдрук, сторінки
+    function aiCalcParse(raw) {
+      const t = raw.toLowerCase().replace(/ё/g, 'е').replace(/(\d),(\d)/g, '$1.$2');
+      const out = { w: null, h: null, qty: null, color: null, lamKey: null, noLam: false, paperKey: null, fin: {}, pages: null, hasCover: false, noun: null };
+      const used = [];
+      const mark = (mt) => { if (mt) used.push([mt.index, mt.index + mt[0].length]); };
+
+      // --- формат: «150х150», «90x50», А-формат, «євро» ---
+      let m = t.match(/(\d{2,4}(?:\.\d)?)\s*[хx×*]\s*(\d{2,4}(?:\.\d)?)/);
+      if (m) { out.w = Math.round(parseFloat(m[1])); out.h = Math.round(parseFloat(m[2])); mark(m); }
+      if (out.w == null) {
+        const af = t.match(/(?:^|[\s(])(?:а|a)\s?-?\s?([1-7])(?![а-яa-z0-9])/);
+        if (af && AI_CALC_A_FORMATS[af[1]]) { out.w = AI_CALC_A_FORMATS[af[1]][0]; out.h = AI_CALC_A_FORMATS[af[1]][1]; mark(af); }
+      }
+      if (out.w == null && /євро|евро/.test(t)) { out.w = 85; out.h = 55; }
+
+      // --- X+Y (кольоровість / сторони ламінації) — збираємо ДО тиражу,
+      // щоб «1+1 150 шт» не злипались в «1150» ---
+      const lamIdx = [];
+      let lm; const lamWordRe = /(ламінац|ламин|матова|глянцева|глянец|софт|soft\s?-?touch|soft\s?touch)/g;
+      while ((lm = lamWordRe.exec(t))) lamIdx.push(lm.index);
+      const addRe = /([1-4])\s*\+\s*([0-4])/g;
+      const adds = []; while ((lm = addRe.exec(t))) { adds.push({ s: lm.index, e: lm.index + lm[0].length, v: lm[1] + '+' + lm[2] }); mark(lm); }
+      const overlaps = (mt) => used.some(r => mt.index < r[1] && mt.index + mt[0].length > r[0]);
+
+      // --- тираж (число може мати пробіл-роздільник тисяч: «1 500 шт») ---
+      m = t.match(/(\d{1,3}(?:[ \u00A0]\d{3})+|\d{1,7})\s*(тис|тыс|тисячі|тисяч|тысяч)(?![а-яa-z])/);
+      if (m && !overlaps(m)) { out.qty = Math.round(parseFloat(m[1].replace(/[ \u00A0]/g, '')) * 1000); mark(m); }
+      if (out.qty == null) {
+        m = t.match(/(?:тираж|кількість)\s*(\d{1,3}(?:[ \u00A0]\d{3})+|\d{1,7})/);
+        if (m) { out.qty = parseInt(m[1].replace(/[ \u00A0]/g, ''), 10); mark(m); }
+      }
+      if (out.qty == null) {
+        const qRe = /(\d{1,3}(?:[ \u00A0]\d{3})+|\d{1,7})\s*(шт|штук|примірник|прим|екз|екземпляр|копійк|компл[а-я]*|pcs)(?![а-яa-z0-9])/g;
+        let qm;
+        while ((qm = qRe.exec(t))) {
+          if (overlaps(qm)) { qRe.lastIndex = qm.index + 1; continue; } // число зайняте — відступаємо на 1 і шукаємо далі
+          out.qty = parseInt(qm[1].replace(/[ \u00A0]/g, ''), 10); mark(qm); break;
+        }
+      }
+      let lamSides = null, colorMode = null;
+      for (const a of adds) {
+        const nearLam = lamIdx.some(i => a.s >= i && a.s - i <= 40);
+        if (nearLam && lamSides === null) lamSides = a.v;
+        else if (!nearLam && colorMode === null) colorMode = a.v;
+      }
+      // словесні форми кольоровості
+      if (!colorMode && /(ч\s*\/?\s*б|чб|чорно-біл|черно-бел)/.test(t)) colorMode = /двосторон|двусторон|1\s*\+\s*1/.test(t) ? '1+1' : '1+0';
+      else if (!colorMode && /повноколір|полноцвет/.test(t)) colorMode = /двосторон|двусторон/.test(t) ? '4+4' : '4+0';
+      else if (!colorMode && /односторон/.test(t)) colorMode = /повноколір|полноцвет|цифров|колір/.test(t) ? '4+0' : '1+0';
+      else if (!colorMode && /двосторон|двусторон/.test(t) && /(повноколір|полноцвет|цифров|колір|друк)/.test(t)) colorMode = '4+4';
+      if (colorMode) {
+        if (!prices.printTiers[colorMode] && AI_CALC_COLOR_MAP[colorMode]) {
+          out.colorNote = 'кольоровість ' + colorMode + ' у тарифній сітці відсутня — пораховано як ' + AI_CALC_COLOR_MAP[colorMode];
+          colorMode = AI_CALC_COLOR_MAP[colorMode];
+        }
+        if (prices.printTiers[colorMode]) out.color = colorMode;
+      }
+
+      // --- ламінація ---
+      if (/без\s*(ламінац|ламин)/.test(t)) out.noLam = true;
+      else if (/(ламінац|ламин)/.test(t) || ((/(матова|глянцева|глянец|софт|soft)/.test(t)) && lamSides)) {
+        const type = /(софт|soft)/.test(t) ? 'softtouch' : /(глянц|глянец)/.test(t) ? 'gloss' : 'matte';
+        const sides = lamSides === '1+1' ? '11' : '10';
+        out.lamKey = type + '_' + sides;
+        if (!prices.lamination[out.lamKey]) out.lamKey = null;
+      }
+
+      // --- папір: сім'я + вага ---
+      m = t.match(/(\d{2,3})\s*(?:г|гр|g)\s*(?:\/\s*м?\s*2?)?/);
+      let weight = null;
+      if (m) { weight = parseInt(m[1], 10); mark(m); }
+      let family = null;
+      for (const f of AI_CALC_PAPER_FAMILIES) { if (f.re.test(t)) { family = f; break; } }
+      if (weight == null) {
+        const numRe = /\b(\d{2,3})\b/g; let nm;
+        while ((nm = numRe.exec(t))) {
+          const s = nm.index, e = nm.index + nm[0].length;
+          if (used.some(r => s < r[1] && e > r[0])) continue;
+          if (family && t.slice(Math.max(0, s - 16), e + 16).search(family.re) >= 0) { weight = parseInt(nm[1], 10); break; }
+        }
+      }
+      if (family) {
+        let key = family.keys[0];
+        if (weight != null && family.keys.length > 1) {
+          let bestD = 1e9;
+          for (const k of family.keys) {
+            const pk = parseInt((k.match(/_(\d+)$/) || [])[1], 10);
+            if (!pk) continue;
+            const d = Math.abs(pk - weight);
+            if (d < bestD) { bestD = d; key = k; }
+          }
+        }
+        out.paperKey = key;
+      } else if (weight != null && weight >= 70) {
+        // «300 г» без назви — майже завжди крейдований
+        let bestD = 1e9;
+        for (const k of Object.keys(prices.paper)) {
+          const pk = parseInt((k.match(/_(\d+)$/) || [])[1], 10);
+          if (!pk) continue;
+          const d = Math.abs(pk - weight);
+          if (d < bestD) { bestD = d; out.paperKey = k; }
+        }
+      }
+
+      // --- постдрук ---
+      for (const [k, re] of Object.entries(AI_CALC_FIN_WORDS)) if (re.test(t)) out.fin[k] = true;
+
+      // --- багатосторінкові ---
+      m = t.match(/(\d{1,3})\s*(?:стор|смуг|полос)/);
+      if (m) { out.pages = parseInt(m[1], 10); out.hasCover = /обкладинк/.test(t); mark(m); }
+
+      // --- тип запиту ---
+      if (/(листів|флаєр|флаер|визит|візитк|буклет|брошур|стікер|стикер|наклей|купон|календар|бланк|конверт|запрошен|заклад|меню(?![а-яa-z]))/.test(t)) out.noun = 'print';
+      if (/(футбол|худі|худи|реглан|лонгслів|чаш|круж|рюкзак|жилет|мерч|шопер|браслет|t-?shirt|logo\s?box|бокс(?![а-яa-z]))/.test(t)) out.noun = 'merch';
+      if (/(roll\s?-?up|банер|banner|прапор|плакат|постер|акрил|павук|ширформат|пакет\s+ламінован)/.test(t)) out.noun = 'wide';
+      if (/(пакунок|комплект|набір)/.test(t)) out.noun = 'package';
+      // мерч/ширформат/пакунки часто пишуть без «шт»: «50 футболок» — голе число = тираж
+      if (out.qty == null && out.noun && out.noun !== 'print') {
+        const numRe = /(\d{1,3}(?:[ \u00A0]\d{3})+|\d{1,4})(?![\/\d])/g;
+        let nm2;
+        while ((nm2 = numRe.exec(t))) {
+          const s = nm2.index, e = nm2.index + nm2[1].length;
+          if (used.some(r => s < r[1] && e > r[0])) continue;
+          out.qty = parseInt(nm2[1].replace(/[ \u00A0]/g, ''), 10); mark(nm2); break;
+        }
+      }
+      return out;
+    }
+
+    // Точніший підбір виробу для прорахунку: тільки за НАЗВОЮ (не описом),
+    // з бонусом виробам, у назві яких є ключове слово запиту («листівка…», «футболка…»)
+    function aiCalcFindTemplate(q, P) {
+      const stop = ['і', 'та', 'для', 'з', 'від', 'під', 'на', 'в', 'у', 'the', 'a', 'штук', 'тираж'];
+      const ql = q.toLowerCase();
+      const words = ql.replace(/[^a-zа-яіїєґ0-9×\s-]/gi, ' ').split(/\s+/).filter(w => w.length > 3 && !stop.includes(w));
+      if (!words.length) return null;
+      const nounStems = ['листів', 'флаєр', 'флаер', 'визит', 'візитк', 'буклет', 'брошур', 'стікер', 'стикер', 'наклей', 'купон', 'календар', 'бланк', 'конверт', 'запрошен', 'заклад', 'меню', 'футбол', 'худі', 'худи', 'реглан', 'лонгслів', 'чаш', 'круж', 'рюкзак', 'жилет', 'мерч', 'шопер', 'браслет', 'roll', 'банер', 'banner', 'прапор', 'плакат', 'постер', 'акрил', 'павук', 'ширформат', 'пакунок', 'комплект', 'набір', 'бірк', 'бирк'];
+      let nounStem = null;
+      for (const k of nounStems) { if (ql.includes(k)) { nounStem = k; break; } }
+      let best = null;
+      for (const p of productsCatalog) {
+        const name = (p.name || '').toLowerCase();
+        let score = words.reduce((s, w) => s + (name.includes(w) ? 1 : 0), 0);
+        if (!score) continue;
+        if (nounStem && name.includes(nounStem)) score += 2;
+        if (!best || score > best.score) best = { p: p, score: score };
+      }
+      return best ? best.p : null;
+    }
+
+    // Пошук «фіксованої» позиції (мерч / ширформат / simple / пакунок) у запиті
+    function aiCalcFindFixedProduct(q, P) {
+      if (!P.noun && P.w == null && !/пакунок|комплект|набір|бокс/i.test(q)) return null;
+      const p = aiCalcFindTemplate(q, P);
+      if (!p) return null;
+      const oversize = P.w != null && (Math.max(P.w, P.h) > 424 || Math.min(P.w, P.h) > 301);
+      if (p.kind === 'merch' || p.kind === 'simple') {
+        if (P.noun === 'print' && P.w != null && !oversize) return null; // «листівка …» з розміром → друк А3
+        if (!P.noun && P.w != null && P.w <= 301 && P.h <= 424 && /визитк|візитк|листівк|флаєр|флаер|буклет|брошур|стікер|наклейк|купон|календар/.test(q)) return null;
+        return p;
+      }
+      if (p.kind === 'package') return p;
+      return null;
+    }
+
+    // Крок діалогу в режимі прорахунків
+    function aiCalcStep(raw) {
+      const q = raw.toLowerCase().trim();
+      if (/(скасув|стоп(?![а-яa-z])|вийти|виход|заверш|припини|досить|дякую\s*,?\s*все)/.test(q) && !/\d/.test(q) && !/шт|тис/.test(q)) {
+        AI_CALC.active = false; AI_CALC.params = null; AI_CALC.stage = null;
+        return { text: 'Режим прорахунків зупинено 👌 Пишіть як завжди — підкажу номери, ціни, кошик.', hints: AI_WELCOME_HINTS.slice(0, 4) };
+      }
+      if (/^(новий|ще один|інший)\s*(прорахун|запит|розрахун)/.test(q)) {
+        AI_CALC.params = null; AI_CALC.stage = null;
+        return { text: 'Добре, чистий аркуш 📄 Напишіть новий запит одним рядком: формат, тираж, кольоровість, папір, ламінація, постдрук.' };
+      }
+
+      const parsed = aiCalcParse(raw);
+      const P = Object.assign({}, AI_CALC.params || {});
+      ['w', 'h', 'qty', 'color', 'lamKey', 'paperKey', 'pages', 'hasCover', 'noun'].forEach(k => { if (parsed[k] != null) P[k] = parsed[k]; });
+      if (parsed.colorNote) P.notes = (P.notes || []).concat([parsed.colorNote]);
+      if (parsed.noLam) P.lamKey = 'none';
+      if (parsed.fin && Object.keys(parsed.fin).length) P.fin = Object.assign({}, P.fin || {}, parsed.fin);
+      // відповідь на стадії уточнення — «голе» число означає тираж
+      if (P.qty == null && (AI_CALC.stage === 'qty' || (!AI_CALC.stage && /\d/.test(q) && !/[хx×*]/.test(q) && q.replace(/\s/g, '').match(/^\d{1,6}$/)))) {
+        const bm = q.replace(/\s/g, '').match(/^(\d{1,6})/);
+        if (bm) P.qty = parseInt(bm[1], 10);
+      }
+      AI_CALC.params = P;
+      P.notes = P.notes || [];
+
+      // нормалізуємо «90х50» → «90×50», щоб пошук виробів бачив розмір у назві
+      const qNorm = raw.replace(/(\d)\s*[хx]\s*(\d)/g, '$1×$2');
+
+      // 1) фіксовані позиції: мерч, ширформат, пакунки
+      const fixed = aiCalcFindFixedProduct(qNorm, P);
+      if (fixed) {
+        if (!P.qty) {
+          AI_CALC.stage = 'qty';
+          return { text: '🔢 ' + productNo(fixed) + ' ' + fixed.icon + ' ' + fixed.name + '\n\nЯкий тираж? Мінімум — ' + fixed.minQty + ' ' + (fixed.kind === 'package' ? 'компл.' : 'шт') + '. Наприклад: «50», «100», «2 тис».' };
+        }
+        return aiCalcFixedReply(fixed, P);
+      }
+
+      // 2) цифровий друк від аркуша А3
+      const oversize = P.w != null && (Math.max(P.w, P.h) > 424 || Math.min(P.w, P.h) > 301);
+      if (oversize) {
+        AI_CALC.stage = null;
+        return { text: '📐 ' + P.w + '×' + P.h + ' мм — формат більший за аркуш А3 (297×420), у цифровому калькуляторі такі позиції не рахуються (це ширформат або офсет).\n\n🔗 Орієнтовну вартість порівняйте на https://sborka.ua/ — там калькулятори типографій-партнерів.\nАбо напишіть мені формат до А3 — порахую за нашими тарифами.', hints: [{ label: '🧮 Новий запит', q: 'новий прорахунок' }] };
+      }
+
+      const tpl = (P.w != null || P.noun) ? aiCalcFindTemplate(qNorm, P) : null;
+      const isPrintTpl = tpl && (!tpl.kind || tpl.kind === 'print') && tpl.defaultW;
+
+      if (isPrintTpl) {
+        if (P.w == null) { P.w = tpl.defaultW; P.h = tpl.defaultH; P.notes.push('формат ' + P.w + '×' + P.h + ' мм — базовий для ' + productNo(tpl)); }
+        if (!P.color && tpl.defaultColor) { P.color = tpl.defaultColor; P.notes.push('кольоровість ' + P.color + ' — за замовчуванням бази'); }
+        if (!P.paperKey && tpl.defaultPaper) { P.paperKey = tpl.defaultPaper; P.notes.push('папір ' + aiCalcPaperName(P.paperKey) + ' — за замовчуванням бази'); }
+        if (P.lamKey == null && !P.noLam && tpl.defaultLam && tpl.defaultLam !== 'none') { P.lamKey = tpl.defaultLam; P.notes.push('ламінація за базою виробу'); }
+        // синхронізація з виробом: якщо parsed папір у нього не передбачений — найближчий дозволений за ціною
+        if (P.paperKey && tpl.allowedPapers && tpl.allowedPapers.length && !tpl.allowedPapers.includes(P.paperKey)) {
+          const target = (prices.paper[P.paperKey] || { price: 0 }).price;
+          let best = tpl.allowedPapers[0], bd = 1e9;
+          for (const k of tpl.allowedPapers) {
+            const d = Math.abs(((prices.paper[k] || {}).price || 0) - target);
+            if (d < bd) { bd = d; best = k; }
+          }
+          P.notes.push('папір ' + aiCalcPaperName(P.paperKey) + ' для ' + productNo(tpl) + ' не передбачений — пораховано на ' + aiCalcPaperName(best));
+          P.paperKey = best;
+        }
+      } else if (tpl && tpl.kind === 'merch' && P.noun === 'print' && !P.w) {
+        // «футболка…» вже відпрацювала б у fixed — тут нічого не робимо
+      }
+
+      // уточнюючі питання — по одному
+      if (P.w == null) {
+        AI_CALC.stage = 'size';
+        return { text: '📐 Який формат виробу? Наприклад: «150х150», «А6», «90х50» — або назва виробу з бази (№001…№' + String(AI_TOTAL).padStart(3, '0') + ').' };
+      }
+      if (P.qty == null) {
+        AI_CALC.stage = 'qty';
+        return { text: '🔢 Який тираж (шт)? Наприклад: «150», «1000», «2 тис».' };
+      }
+      if (!P.color && !isPrintTpl) {
+        AI_CALC.stage = 'color';
+        return { text: '🎨 Яка кольоровість друку?\n• 4+0 — повноколір з одного боку\n• 4+4 — повноколір з двох боків\n• 1+0 / 1+1 — чорно-білий\nАбо «односторонній» / «двосторонній».' };
+      }
+      if (!P.paperKey && !isPrintTpl) {
+        AI_CALC.stage = 'paper';
+        return { text: '📄 Який папір?\n• «мел 130» / «мел 300» — крейдований\n• «офсет 80» — бланки\n• «крафт 200», «дизайнерський 300»\n• «самоклейка», «вініл Оракал»' };
+      }
+
+      return aiCalcPrintReply(P, isPrintTpl ? tpl : null);
+    }
+
+    // Повний прорахунок цифрового друку (ті самі формули, що в калькуляторі)
+    function aiCalcPrintReply(P, tpl) {
+      const color = P.color || '4+4';
+      const lam = P.lamKey || 'none';
+      const fin = P.fin || {};
+      const opts = {};
+      if (P.pages > 1) { opts.pages = P.pages; opts.hasCover = !!P.hasCover; }
+      const qty = Math.max(1, Math.floor(P.qty) || 1);
+      const res = calculatePriceFor(P.w, P.h, qty, color, P.paperKey || 'coated_130', lam, fin, opts);
+      AI_CALC.stage = null;
+
+      const L = [];
+      L.push('🧮 ПРОРАХУНОК' + (tpl ? ' · ' + productNo(tpl) + ' ' + tpl.icon : '') + ' · ' + P.w + '×' + P.h + ' мм · ' + qty + ' шт');
+      L.push('🎨 ' + color + ' · 📄 ' + aiCalcPaperName(P.paperKey || 'coated_130') + ' · 🛡 ' + aiCalcLamName(lam));
+      if (P.pages > 1) L.push('📖 Багатосторінкове видання: ' + P.pages + ' стор.' + (P.hasCover ? ' + обкладинка' : ''));
+      if (res.isMultipage) {
+        L.push('📐 Блок: ' + res.sheetsPerCopy + ' арк. на примірник → ' + res.sheetsNeeded + ' арк. А3 на тираж');
+      } else {
+        L.push('📐 Розкладка: ' + res.itemsPerSheet + ' шт/аркуш А3 (' + res.layout.cols + '×' + res.layout.rows + (res.layout.rotated ? ', з поворотом' : '') + ') → ' + res.sheetsNeeded + ' арк.');
+      }
+      L.push('──────────────');
+      L.push('• Друк ' + color + ': ' + res.sheetsNeeded + ' арк × ' + aiCalcMoney(res.rate) + ' ₴ = ' + aiCalcMoney(res.printCost) + ' ₴');
+      L.push('• Папір ' + aiCalcPaperName(P.paperKey || 'coated_130') + ': ' + res.sheetsNeeded + ' арк × ' + aiCalcMoney((prices.paper[P.paperKey] || {}).price) + ' ₴ = ' + aiCalcMoney(res.paperCost) + ' ₴');
+      if (res.lamCost) L.push('• Ламінація (' + aiCalcLamName(lam) + '): ' + aiCalcMoney(res.lamCost) + ' ₴');
+      if (res.finCost) {
+        const finNames = Object.keys(fin).filter(k => fin[k] && prices.finishing[k]).map(k => prices.finishing[k].name);
+        L.push('• Постдрук' + (finNames.length ? ' (' + finNames.join(', ') + ')' : '') + ': ' + aiCalcMoney(res.finCost) + ' ₴');
+      }
+      L.push('• Макетування (допечатна підготовка): ' + aiCalcMoney(res.prepressCost) + ' ₴');
+      L.push('──────────────');
+      L.push('💰 РАЗОМ: ' + aiCalcMoney(res.total) + ' ₴ · ' + aiCalcMoney(res.unit) + ' ₴/шт');
+      if (P.notes && P.notes.length) L.push('\nℹ️ ' + P.notes.join('; ') + '.');
+      if (lam === 'none' && !P.noLam) L.push('\n💡 Ламінація не вказана — порахував без неї. Скажіть «матова 1+1», «глянцева 1+0» або «soft-touch 1+1» — перерахую.');
+      if (qty > (maxQtyForP(tpl) || 1000)) L.push('⚠️ Тираж понад ' + (maxQtyForP(tpl) || 1000) + ' шт — цифровий друк не рахується, це офсет. Телефонуйте ' + AI_OFFSET_PHONE + '.');
+
+      const payload = { productId: tpl ? tpl.id : null, w: P.w, h: P.h, qty: qty, color: color, paperKey: P.paperKey || 'coated_130', lamKey: lam, fin: fin, noLam: lam === 'none' };
+      return {
+        text: L.join('\n'),
+        hints: [
+          { label: '→ Обрати в калькуляторі', action: 'calc', payload: payload },
+          { label: '✉️ Замовити цей варіант', action: 'order' },
+          { label: '🧮 Новий запит', q: 'новий прорахунок' }
+        ]
+      };
+    }
+
+    // Прорахунок фіксованих позицій: мерч (unitPrice), simple (tiers), пакунки (комплекти)
+    function aiCalcFixedReply(p, P) {
+      let qty = Math.max(1, Math.floor(P.qty) || 1);
+      const mx = maxQtyForP(p);
+      const notes = (P.notes || []).slice();
+      if (qty < p.minQty) { notes.push('мін. тираж ' + p.minQty + ' шт — порахував від нього'); qty = p.minQty; }
+      if (qty > mx) { notes.push('максимум ' + mx + ' — порахував від нього'); qty = mx; }
+      const res = calcAnyProduct(p, qty, null);
+      AI_CALC.stage = null;
+      const unitName = p.kind === 'package' ? 'компл.' : 'шт';
+
+      const L = [];
+      L.push('🧮 ПРОРАХУНОК · ' + productNo(p) + ' ' + p.icon + ' ' + p.name);
+      L.push('📦 Тираж: ' + qty + ' ' + unitName);
+      L.push('──────────────');
+      if (p.kind === 'merch') {
+        L.push('• ' + p.name + ': ' + qty + ' шт × ' + p.unitPrice + ' ₴ = ' + aiCalcMoney(res.merchGoodsCost) + ' ₴');
+        L.push('• Макетування лого (разово): ' + aiCalcMoney(res.prepressCost) + ' ₴');
+      } else if (p.kind === 'package') {
+        L.push('• Комплект «' + p.name.replace(/^Пакунок\s+«|».*$/g, '') + '» × ' + qty + ' (зі знижкою комплекту −10%)');
+        L.push('• Позиції: ' + (p.contents || []).length + ' — друк кожної з тиражними знижками');
+      } else {
+        L.push('• ' + qty + ' ' + unitName + ' × ' + aiCalcMoney(res.simpleRate) + ' ₴ = ' + aiCalcMoney(res.total) + ' ₴');
+        if (res.simpleNextTier) L.push('💡 Від ' + res.simpleNextTier.qty + ' ' + unitName + ' — ' + aiCalcMoney(res.simpleNextTier.price) + ' ₴/' + unitName + ', заощадите ' + aiCalcMoney(Math.round((res.simpleRate - res.simpleNextTier.price) * qty * 100) / 100) + ' ₴');
+      }
+      L.push('──────────────');
+      L.push('💰 РАЗОМ: ' + aiCalcMoney(res.total) + ' ₴ · ' + aiCalcMoney(res.unit) + ' ₴/' + unitName);
+      if (p.kind === 'merch') L.push('\nℹ️ Логіка мерчу: тираж × ціна/шт + макетування (+) разово на замовлення.');
+      if (p.kind === 'simple') L.push('\nℹ️ У вказану ціну включено препресс і макетування.');
+      if (notes.length) L.push('\nℹ️ ' + notes.join('; ') + '.');
+
+      return {
+        text: L.join('\n'),
+        hints: [
+          { label: '→ Обрати в калькуляторі', action: 'calc', payload: { productId: p.id, qty: qty } },
+          { label: '✉️ Замовити цей варіант', action: 'order' },
+          { label: '🧮 Новий запит', q: 'новий прорахунок' }
+        ]
+      };
+    }
+
+    // Перенос прорахунку з чату в калькулятор: виріб + формат + папір + колір + ламінація + постдрук + тираж
+    function aiCalcApplyToCalc(pl) {
+      try {
+        if (pl.productId) selectFromDb(pl.productId); else try { switchMainView('calc', null); } catch (e) {}
+        if (pl.w && pl.h) {
+          const cw = document.getElementById('customW'), ch = document.getElementById('customH');
+          if (cw && ch) { cw.value = pl.w; ch.value = pl.h; setFormat('custom'); }
+        }
+        if (pl.paperKey) {
+          const dd = document.getElementById('paperDropdown');
+          if (dd && Array.prototype.some.call(dd.options, o => o.value === pl.paperKey)) { dd.value = pl.paperKey; onPaperChange(pl.paperKey); }
+        }
+        if (pl.color) setColor(pl.color);
+        if (pl.lamKey && pl.lamKey !== 'none') setLamType(pl.lamKey);
+        else if (cfg.laminationKey !== 'none') setLamType('none');
+        if (pl.fin) for (const k of Object.keys(pl.fin)) { if (pl.fin[k] && !cfg.finishing[k]) toggleFin(k); }
+        if (pl.qty) setQty(pl.qty);
+        aiUpdateCtx();
+        aiPushMsg('Готово: переніс прорахунок у калькулятор — формат, тираж, папір, кольоровість, ламінація і постдрук виставлені ✅ Ціна перед очима.', 'bot', { hints: [{ label: '✉️ Замовити цей варіант', action: 'order' }, { label: '🧮 Ще прорахунок', q: 'новий прорахунок' }] });
+      } catch (e) {
+        aiPushMsg('Не вдалося автоматично виставити параметри — оберіть виріб у каталозі та задайте їх вручну 🙏', 'bot');
+      }
     }
 
     window.addEventListener('DOMContentLoaded', init);
